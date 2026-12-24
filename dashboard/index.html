@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chibani agent (C/A) | لوحة تحكم السرب</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --border: #233044;
+      --accent: #76b900;
+      --accent-soft: rgba(118, 185, 0, 0.14);
+      --text: #e6edf3;
+      --muted: #8b9bb4;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 980px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+    h1 { margin: 0; font-size: 1.35rem; display: flex; align-items: center; gap: 8px; }
+    .badge { background: var(--accent-soft); color: var(--accent); padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .stat-num { font-size: 1.7rem; font-weight: 700; color: var(--accent); margin-top: 6px; }
+    .label { color: var(--muted); font-size: 0.85rem; }
+    input, textarea, select {
+      width: 100%; background: #0d131d; color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-top: 6px; font-size: 0.95rem;
+    }
+    button {
+      background: var(--accent); color: #081100; border: none; border-radius: 10px;
+      padding: 10px 16px; font-weight: 700; cursor: pointer; margin-top: 10px;
+    }
+    button.secondary { background: #1f2b3d; color: var(--text); }
+    button.danger { background: var(--danger); color: #fff; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .list-item { border-top: 1px solid var(--border); padding: 10px 0; }
+    .list-item:first-child { border-top: none; }
+    .mono { font-family: ui-monospace, monospace; font-size: 0.8rem; color: var(--muted); }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .pill.queued { background: #1e3a8a; color: #bfdbfe; }
+    .pill.completed { background: #14532d; color: #bbf7d0; }
+    .pill.awaiting_approval { background: #78350f; color: #fde68a; }
+    .pill.rejected { background: #7f1d1d; color: #fecaca; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>⚡ Chibani agent <span class="badge">C/A</span> <span class="badge">مجاني 100% • نظام السرب</span></h1>
+      <div class="row">
+        <input id="hubUrl" placeholder="https://chibani-agent-hub.YOUR-SUBDOMAIN.workers.dev" style="width: 310px; margin: 0;" />
+        <button class="secondary" style="margin: 0;" onclick="refreshAll()">تحديث</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card"><div class="label">عقد سرب C/A المتصلة (هواتف + حواسيب)</div><div class="stat-num" id="statNodes">0 / 0</div></div>
+      <div class="card"><div class="label">المهام المنجزة بإثبات NOCA</div><div class="stat-num" id="statDone">0</div></div>
+      <div class="card"><div class="label">الخبرات في الذاكرة الجماعية</div><div class="stat-num" id="statMem">0</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom: 16px;">
+      <div class="label">إرسال مهمة جديدة إلى سرب Chibani agent (C/A)</div>
+      <textarea id="taskPrompt" rows="3" placeholder="مثال: ابحث عن أحدث أدوات الذكاء الاصطناعي المفتوحة ولخّصها في ملف داخل الصندوق المعزول..."></textarea>
+      <div class="row">
+        <select id="taskPlatform" style="width: 190px;">
+          <option value="dashboard">لوحة التحكم</option>
+          <option value="telegram">Telegram</option>
+          <option value="discord">Discord</option>
+          <option value="whatsapp">WhatsApp</option>
+          <option value="mcp">MCP Bridge</option>
+        </select>
+        <button onclick="sendTask()">إطلاق المهمة لـ C/A 🚀</button>
+      </div>
+    </div>
+
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+      <div class="card">
+        <h3 style="margin-top:0;">🛡️ المهام وطابور الموافقات (Exact-Call)</h3>
+        <div id="tasksList" class="label">اضبط رابط المركز واضغط تحديث...</div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">🧠 الذاكرة الجماعية لسرب C/A</h3>
+        <div id="memoryList" class="label">لا توجد خبرات مسجلة بعد.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const hubInput = document.getElementById("hubUrl");
+    hubInput.value = localStorage.getItem("ca_swarm_hub") || "http://127.0.0.1:8787";
+
+    function getHub() {
+      const val = hubInput.value.trim().replace(/\/$/, "");
+      localStorage.setItem("ca_swarm_hub", val);
+      return val;
+    }
+
+    async function refreshAll() {
+      const hub = getHub();
+      try {
+        const [stats, tasks, mem] = await Promise.all([
+          fetch(`${hub}/api/stats`).then(r => r.json()),
+          fetch(`${hub}/api/tasks`).then(r => r.json()),
+          fetch(`${hub}/api/memory`).then(r => r.json()),
+        ]);
+
+        document.getElementById("statNodes").textContent = `${stats.nodes.online} / ${stats.nodes.total}`;
+        const done = (stats.tasks || []).find(t => t.status === "completed")?.count || 0;
+        document.getElementById("statDone").textContent = done;
+        document.getElementById("statMem").textContent = stats.collective_memory?.knowledge_items || 0;
+
+        const tBox = document.getElementById("tasksList");
+        tBox.innerHTML = (tasks.tasks || []).map(t => `
+          <div class="list-item">
+            <div class="row" style="justify-content:space-between;">
+              <strong>${t.platform}</strong>
+              <span class="pill ${t.status}">${t.status}</span>
+            </div>
+            <div style="margin:6px 0;">${t.prompt}</div>
+            <div class="mono">${t.task_id} ${t.evidence_sha256 ? "| SHA256: " + t.evidence_sha256.slice(0, 12) : ""}</div>
+            ${t.status === "awaiting_approval" ? `
+              <div class="row">
+                <button onclick="decide('${t.task_id}','approve')">موافقة ✅</button>
+                <button class="danger" onclick="decide('${t.task_id}','reject')">رفض ❌</button>
+              </div>` : ""}
+          </div>
+        `).join("") || "<div class='label'>لا توجد مهام بعد.</div>";
+
+        const mBox = document.getElementById("memoryList");
+        mBox.innerHTML = (mem.memory || []).map(m => `
+          <div class="list-item">
+            <strong>${m.topic_key}</strong>
+            <div class="label" style="margin-top:4px;">${m.verified_playbook}</div>
+            <div class="mono">عقدة: ${m.contributor_node_id} • الثقة: ${(m.confidence_score * 100).toFixed(0)}%</div>
+          </div>
+        `).join("") || "<div class='label'>لا توجد خبرات مسجلة بعد.</div>";
+      } catch (e) {
+        document.getElementById("tasksList").innerHTML = `<div style="color:#f87171;">تعذر الاتصال بمركز C/A: ${e.message}</div>`;
+      }
+    }
+
+    async function sendTask() {
+      const prompt = document.getElementById("taskPrompt").value.trim();
+      const platform = document.getElementById("taskPlatform").value;
+      if (!prompt) return;
+      await fetch(`${getHub()}/api/tasks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: "owner", platform, prompt }),
+      });
+      document.getElementById("taskPrompt").value = "";
+      refreshAll();
+    }
+
+    async function decide(taskId, decision) {
+      await fetch(`${getHub()}/api/tasks/${taskId}/decide`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+      refreshAll();
+    }
+  </script>
+</body>
+</html>

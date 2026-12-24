@@ -1,0 +1,14 @@
+name = "chibani-agent-hub"
+main = "src/worker.js"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "SWARM_DB"
+database_name = "chibani_agent_db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+SWARM_NAME = "Chibani agent (C/A)"
+SWARM_SHORT_NAME = "C/A"
+MAX_CONCURRENT_PER_USER = "3"
+RATE_LIMIT_WINDOW_SEC = "5"

@@ -1,0 +1,2 @@
+# Chibani agent (C/A) runs with Python 3 standard library only!
+# Optional: httpx>=0.27.0

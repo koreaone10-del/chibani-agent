@@ -1,0 +1,22 @@
+# Environment & Secrets
+.env
+.env.local
+.dev.vars
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node / Wrangler
+node_modules/
+.wrangler/
+dist/
+
+# Local sandbox runtime
+sandbox_workspace/
+*.db
+*.sqlite
